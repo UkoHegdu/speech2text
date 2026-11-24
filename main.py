@@ -94,15 +94,16 @@ class SpeechToTextApp:
 
             if self.recorder.is_silent(audio):
                 print("[Speech2Text] Mic captured silence — attempting USB auto-recovery.")
-                recovered = usb_recovery.trigger()
-                message = (
-                    "Recording was silent. Auto-recovery triggered for the "
-                    "USB hub — try recording again in a few seconds."
-                    if recovered
-                    else "Recording was silent, and auto-recovery failed to "
-                    "trigger. Try re-plugging the mic or power-cycling the hub."
-                )
-                self.tray.notify(message, title="Speech2Text — Mic issue")
+                outcome = usb_recovery.trigger()
+                messages = {
+                    "triggered": "Recording was silent. Auto-recovery triggered for "
+                    "the USB hub — try recording again in a few seconds.",
+                    "cooling_down": "Still silent — the last USB hub restart is still "
+                    "settling. Wait a few more seconds before trying again.",
+                    "failed": "Recording was silent, and auto-recovery failed to "
+                    "trigger. Try re-plugging the mic or power-cycling the hub.",
+                }
+                self.tray.notify(messages[outcome], title="Speech2Text — Mic issue")
                 return
 
             if self.recorder.is_too_short(audio):
