@@ -51,11 +51,13 @@ class TrayIcon:
         on_edit_vocab: Callable[[str], None],
         get_project_name: Callable[[], str],
         on_toggle_vad: Callable[[], None],
+        on_set_engine: Callable[[str], None],
     ) -> None:
         self._on_quit = on_quit
         self._on_edit_vocab = on_edit_vocab
         self._get_project_name = get_project_name
         self._on_toggle_vad = on_toggle_vad
+        self._on_set_engine = on_set_engine
         self._icon: Optional[pystray.Icon] = None
         self._last_known_project: str = ""
 
@@ -71,6 +73,10 @@ class TrayIcon:
         menu = pystray.Menu(
             pystray.MenuItem(self._vocab_label, self._edit_vocab_clicked),
             pystray.Menu.SEPARATOR,
+            pystray.MenuItem("Speech engine", pystray.Menu(
+                self._engine_item("whisper", f"Whisper {config.WHISPER_MODEL_SIZE} (needs vocab/prompt, best on GPU)"),
+                self._engine_item("parakeet", "Parakeet v3 (fast on CPU, no vocab)"),
+            )),
             pystray.MenuItem(
                 "VAD filter (skip silence)",
                 self._vad_clicked,
@@ -112,6 +118,14 @@ class TrayIcon:
 
     def _edit_vocab_clicked(self, icon: pystray.Icon, item: pystray.MenuItem) -> None:
         self._on_edit_vocab(self._last_known_project)
+
+    def _engine_item(self, engine: str, label: str) -> pystray.MenuItem:
+        return pystray.MenuItem(
+            label,
+            lambda icon, item: self._on_set_engine(engine),
+            checked=lambda item: config.STT_ENGINE == engine,
+            radio=True,
+        )
 
     def _vad_clicked(self, icon: pystray.Icon, item: pystray.MenuItem) -> None:
         self._on_toggle_vad()

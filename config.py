@@ -5,6 +5,16 @@ DTYPE: str = "float32"
 MIN_RECORDING_SECONDS: float = 0.3   # Ignore recordings shorter than this
 SILENCE_RMS_THRESHOLD: float = 0.001  # Below this RMS, treat capture as a dead/disconnected mic
 
+# Speech-to-text engine — default; the tray menu choice is saved to
+# ~/.speech2text/settings.json and overrides this on the next start.
+STT_ENGINE: str = "whisper"          # whisper | parakeet
+
+# Parakeet TDT 0.6B v3 (via onnx-asr, runs on CPU) — 25 European languages incl.
+# Latvian, auto-detected. No prompt support: vocab files and WHISPER_INITIAL_PROMPT
+# do not apply. Model (~0.7 GB int8) is downloaded from Hugging Face on first use.
+PARAKEET_MODEL: str = "nemo-parakeet-tdt-0.6b-v3"
+PARAKEET_QUANTIZATION: str = "int8"  # int8 (smaller, faster on CPU) | "" for full precision
+
 # Whisper (local transcription)
 WHISPER_MODEL_SIZE: str = "small"    # tiny | base | small | medium | large-v3
 WHISPER_DEVICE: str = "cpu"          # cpu | cuda

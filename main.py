@@ -12,6 +12,7 @@ from typing import Optional
 
 import config
 import regex_cleaner
+import settings
 import usb_recovery
 import vocab_manager
 import window_tracker
@@ -36,6 +37,7 @@ class SpeechToTextApp:
             on_edit_vocab=self._edit_vocab,
             get_project_name=window_tracker.last_project,  # tray label: recent history is fine
             on_toggle_vad=self._toggle_vad,
+            on_set_engine=self._set_engine,
         )
         self.hotkey   = HotkeyListener(on_start=self._start_recording, on_stop=self._stop_and_process)
         self._worker: Optional[threading.Thread] = None
@@ -47,8 +49,16 @@ class SpeechToTextApp:
     def run(self) -> None:
         self._startup_checks()
         window_tracker.start()
-        print("[Speech2Text] Preloading Whisper model…")
-        self.transcriber.preload()
+        print(f"[Speech2Text] Preloading {self.transcriber.engine_name}…")
+        try:
+            self.transcriber.preload()
+        except Exception as exc:
+            if config.STT_ENGINE == "whisper":
+                raise
+            print(f"[Speech2Text] Could not load {self.transcriber.engine_name}: {exc}. "
+                  "Falling back to Whisper.")
+            settings.set_engine("whisper")
+            self.transcriber.preload()
         print("[Speech2Text] Ready.  Hotkey: Hold Ctrl+Win")
 
         self.hotkey.start()
@@ -113,9 +123,9 @@ class SpeechToTextApp:
             # Transcribe — inject vocab for the current project
             project = window_tracker.current_project()
             terms = vocab_manager.load_terms(project)
-            if terms:
+            if terms and config.STT_ENGINE == "whisper":
                 print(f"[Speech2Text] Vocab ({project or 'global'}): {terms}")
-            print("[Speech2Text] Transcribing…")
+            print(f"[Speech2Text] Transcribing ({self.transcriber.engine_name})…")
             raw = self.transcriber.transcribe(audio, vocab_terms=terms or None)
             if not raw.strip():
                 print("[Speech2Text] Nothing recognised.")
@@ -151,6 +161,28 @@ class SpeechToTextApp:
     def _edit_vocab(self, project: str) -> None:
         vocab_manager.open_for_editing(project)
 
+    def _set_engine(self, engine: str) -> None:
+        if engine == config.STT_ENGINE:
+            return
+        previous = config.STT_ENGINE
+        settings.set_engine(engine)
+        print(f"[Speech2Text] Engine: {self.transcriber.engine_name} — loading in background…")
+        # Load now so the next recording isn't delayed; the transcriber's lock
+        # makes a recording that starts meanwhile wait for the load to finish.
+        threading.Thread(target=self._preload_engine, args=(previous,), daemon=True).start()
+
+    def _preload_engine(self, fallback: str) -> None:
+        name = self.transcriber.engine_name
+        try:
+            self.transcriber.preload()
+            self.tray.notify(f"Now using {name}.")
+        except Exception as exc:
+            print(f"[Speech2Text] Could not load {name}: {exc}. Reverting to {fallback}.")
+            settings.set_engine(fallback)
+            self.tray.notify(f"Could not load {name}: {exc}. Still using {fallback}.",
+                             title="Speech2Text — Engine error")
+            self.transcriber.preload()
+
     def _toggle_vad(self) -> None:
         config.WHISPER_VAD_FILTER = not config.WHISPER_VAD_FILTER
         state = "ON" if config.WHISPER_VAD_FILTER else "OFF"
@@ -171,6 +203,7 @@ class SpeechToTextApp:
 # ----------------------------------------------------------------------
 
 def main() -> None:
+    settings.load()
     app = SpeechToTextApp()
     app.run()
 

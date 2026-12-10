@@ -1,4 +1,5 @@
 faster-whisper
+onnx-asr[hub]   # Parakeet engine; onnxruntime already comes with faster-whisper
 sounddevice
 numpy
 pynput
