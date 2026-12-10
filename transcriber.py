@@ -30,15 +30,40 @@ class Transcriber:
         self._engine = engine
 
     @staticmethod
-    def _load_whisper():
+    def _cuda_available() -> bool:
+        try:
+            import ctranslate2
+            return ctranslate2.get_cuda_device_count() > 0
+        except Exception:
+            return False
+
+    @classmethod
+    def _load_whisper(cls):
+        device = config.WHISPER_DEVICE
+        if device == "auto":
+            device = "cuda" if cls._cuda_available() else "cpu"
+        try:
+            return cls._load_whisper_on(device)
+        except Exception as exc:
+            if device != "cuda":
+                raise
+            # Typical cause on Windows: CUDA/cuDNN DLLs (cublas64_12.dll, cudnn*) missing.
+            print(f"[Transcriber] CUDA failed ({exc}). Falling back to CPU.")
+            return cls._load_whisper_on("cpu", force_compute_type="int8")
+
+    @staticmethod
+    def _load_whisper_on(device: str, force_compute_type: str | None = None):
         from faster_whisper import WhisperModel
-        print(f"[Transcriber] Loading Whisper '{config.WHISPER_MODEL_SIZE}' model…")
-        model = WhisperModel(
-            config.WHISPER_MODEL_SIZE,
-            device=config.WHISPER_DEVICE,
-            compute_type=config.WHISPER_COMPUTE_TYPE,
-        )
-        print("[Transcriber] Model ready.")
+        compute_type = force_compute_type or config.WHISPER_COMPUTE_TYPE
+        if compute_type == "auto":
+            compute_type = "float16" if device == "cuda" else "int8"
+        print(f"[Transcriber] Loading Whisper '{config.WHISPER_MODEL_SIZE}' on {device} ({compute_type})…")
+        model = WhisperModel(config.WHISPER_MODEL_SIZE, device=device, compute_type=compute_type)
+        if device == "cuda":
+            # Run one tiny pass now: missing CUDA libraries often only fail on first use.
+            segments, _ = model.transcribe(np.zeros(16000, dtype=np.float32), language="en")
+            list(segments)
+        print(f"[Transcriber] Model ready on {device.upper()} ({compute_type}).")
         return model
 
     @staticmethod

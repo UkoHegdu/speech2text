@@ -4,7 +4,7 @@ Local, zero-cost, system-wide speech-to-text for Windows.
 Hold a hotkey → speak → cleaned text is pasted at the cursor.
 
 ## Stack
-- **faster-whisper** — local STT (Whisper small, CPU/int8 by default)
+- **faster-whisper** — local STT (Whisper small; GPU/float16 if available, else CPU/int8)
 - **onnx-asr** — optional Parakeet TDT 0.6B v3 engine (CPU, 25 European languages incl. Latvian)
 - **pynput** — global hotkey (Ctrl+Win) + Ctrl+V paste simulation
 - **pystray** — system tray icon (green=idle, red=recording, yellow=processing)
@@ -65,6 +65,16 @@ The choice is saved to `~/.speech2text/settings.json` and used on the next start
 (`config.STT_ENGINE` is only the default). The Parakeet model (~0.7 GB, int8) downloads
 from Hugging Face on first use and is cached in the Hugging Face cache folder.
 If it fails to load, the app falls back to Whisper.
+
+## GPU or CPU (per PC)
+`WHISPER_DEVICE = "auto"` (default) uses an NVIDIA GPU if CUDA works, otherwise CPU.
+The console says which one is used: `Model ready on CUDA (float16)` or `on CPU (int8)`.
+If CUDA fails to load (e.g. missing cuBLAS/cuDNN DLLs), it falls back to CPU and prints why.
+
+To force a device on one PC only, without touching `config.py`, add to `~/.speech2text/settings.json`:
+```json
+{"whisper_device": "cuda", "whisper_compute_type": "float16"}
+```
 
 ## Changing the model
 Edit `config.py`:

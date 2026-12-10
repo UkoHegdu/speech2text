@@ -17,8 +17,11 @@ PARAKEET_QUANTIZATION: str = "int8"  # int8 (smaller, faster on CPU) | "" for fu
 
 # Whisper (local transcription)
 WHISPER_MODEL_SIZE: str = "small"    # tiny | base | small | medium | large-v3
-WHISPER_DEVICE: str = "cpu"          # cpu | cuda
-WHISPER_COMPUTE_TYPE: str = "int8"   # int8 is fastest on CPU
+# Device: "auto" uses an NVIDIA GPU when CUDA works, else CPU. Override per PC in
+# ~/.speech2text/settings.json ("whisper_device", "whisper_compute_type").
+WHISPER_DEVICE: str = "auto"         # auto | cuda | cpu
+# "auto" = float16 on GPU, int8 on CPU. Or set explicitly: float16 | int8_float16 | int8
+WHISPER_COMPUTE_TYPE: str = "auto"
 WHISPER_LANGUAGE: str = "en"         # Set to None for auto-detect (slower)
 WHISPER_VAD_FILTER: bool = False     # Skip silent sections (requires silero-vad download)
 # Biases Whisper toward clean output; reduce fillers at the source before any post-processing
