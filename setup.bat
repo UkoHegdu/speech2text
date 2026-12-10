@@ -13,7 +13,7 @@ if errorlevel 1 (
 )
 
 echo [1/3] Installing Python dependencies...
-pip install faster-whisper sounddevice numpy pynput pyperclip pystray Pillow requests
+pip install faster-whisper "onnx-asr[hub]" sounddevice numpy pynput pyperclip pystray Pillow requests
 if errorlevel 1 (
     echo ERROR: pip install failed.
     pause
